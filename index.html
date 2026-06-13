@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>frontline//ops · terminal v2.0</title>
+<style>
+:root {
+  --c-bg:#08060f;
+  --c-surface:#0d0b16;
+  --c-border:#1e1830;
+  --c-border-bright:#2e2648;
+  --c-text:#ccc4e0;
+  --c-muted:#5a5070;
+  --c-gold:#c9a227;
+  --c-gold-dim:#6a5210;
+  --c-gold-bright:#f0c84a;
+  --c-purple:#8b5cf6;
+  --c-purple-dim:#3b1f7a;
+  --c-purple-bright:#a78bfa;
+  --c-green:#2dcc70;
+  --c-green-dim:#1a5e38;
+  --c-red:#e84040;
+  --c-red-dim:#6e1818;
+  --c-yellow:#f5d020;
+  --c-cyan:#2ad4c8;
+  --c-tick:#13101f;
+  --font-mono:'JetBrains Mono','Fira Code','Cascadia Code','Courier New',monospace;
+  --fw:400;
+  --fw-b:600;
+  --r:3px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--c-bg);color:var(--c-text);font-family:var(--font-mono);font-size:12px;line-height:1.5;min-height:100vh;}
+.frame{max-width:1300px;margin:0 auto;border-left:1px solid var(--c-border);border-right:1px solid var(--c-border);min-height:100vh;}
+
+/* HEADER */
+.hdr{border-bottom:1px solid var(--c-border);padding:10px 18px 8px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;position:sticky;top:0;background:var(--c-bg);z-index:100;}
+.hdr-logo{font-size:11px;letter-spacing:0.18em;color:var(--c-gold);text-transform:uppercase;}
+.hdr-logo em{color:var(--c-purple-bright);font-style:normal;}
+.hdr-center{display:flex;align-items:center;gap:20px;font-size:10px;color:var(--c-muted);}
+.hdr-right{display:flex;align-items:center;gap:14px;font-size:10px;}
+.uplink-dot{width:6px;height:6px;border-radius:50%;background:var(--c-green);display:inline-block;animation:pulse 2s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
+.ts{color:var(--c-purple-bright);font-size:11px;}
+.tier{color:var(--c-gold);}
+
+/* DATA SOURCE BADGE */
+.data-badge{font-size:9px;padding:2px 7px;border-radius:2px;letter-spacing:.08em;}
+.db-static{background:rgba(42,212,200,.10);color:var(--c-cyan);border:1px solid rgba(42,212,200,.25);}
+.db-live{background:rgba(45,204,112,.10);color:var(--c-green);border:1px solid rgba(45,204,112,.25);animation:pulse 1.8s ease-in-out infinite;}
+.db-error{background:rgba(232,64,64,.10);color:var(--c-red);border:1px solid rgba(232,64,64,.25);}
+
+/* TICKER */
+.ticker-wrap{background:var(--c-surface);border-bottom:1px solid var(--c-border);overflow:hidden;height:28px;display:flex;align-items:center;}
+.ticker-label{background:var(--c-gold);color:#000;font-size:9px;font-weight:var(--fw-b);letter-spacing:.15em;padding:3px 10px;white-space:nowrap;flex-shrink:0;}
+.ticker-track{display:flex;white-space:nowrap;animation:scroll-left 60s linear infinite;font-size:10px;color:var(--c-text);letter-spacing:.04em;}
+.ticker-track:hover{animation-play-state:paused;}
+.ticker-item{padding:0 28px;}
+.tag-ok{color:var(--c-green);}
+.tag-warn{color:var(--c-yellow);}
+.tag-alert{color:var(--c-red);}
+.tag-info{color:var(--c-purple-bright);}
+.tick-sep{color:var(--c-border-bright);}
+@keyframes scroll-left{0%{transform:translateX(0);}100%{transform:translateX(-50%);}}
+
+/* STAT BAR */
+.stat-bar{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--c-border);}
+.stat-cell{padding:14px 18px 12px;border-right:1px solid var(--c-border);position:relative;}
+.stat-cell:last-child{border-right:none;}
+.stat-label{font-size:9px;letter-spacing:.14em;color:var(--c-muted);text-transform:uppercase;margin-bottom:4px;}
+.stat-val{font-size:26px;font-weight:var(--fw-b);color:var(--c-gold);line-height:1.1;letter-spacing:-.02em;}
+.stat-sub{font-size:10px;color:var(--c-muted);margin-top:3px;}
+.stat-sub .up{color:var(--c-green);}
+.stat-sub .neu{color:var(--c-cyan);}
+.stat-sub .warn{color:var(--c-yellow);}
+.stat-accent{position:absolute;bottom:0;left:0;right:0;height:2px;}
+.sa-gold{background:linear-gradient(90deg,var(--c-gold) 0%,transparent 100%);}
+.sa-purple{background:linear-gradient(90deg,var(--c-purple) 0%,transparent 100%);}
+.sa-green{background:linear-gradient(90deg,var(--c-green) 0%,transparent 100%);}
+.sa-cyan{background:linear-gradient(90deg,var(--c-cyan) 0%,transparent 100%);}
+
+/* MAIN GRID */
+.main-grid{display:grid;grid-template-columns:1fr 310px;gap:0;}
+.col-left{border-right:1px solid var(--c-border);}
+
+/* SECTION HEADER */
+.sec-hdr{display:flex;align-items:center;gap:10px;padding:9px 16px;border-bottom:1px solid var(--c-border);background:var(--c-surface);}
+.sec-id{font-size:9px;letter-spacing:.18em;color:var(--c-muted);}
+.sec-title{font-size:10px;color:var(--c-text);letter-spacing:.1em;text-transform:uppercase;flex:1;}
+.sec-badge{font-size:9px;padding:1px 6px;border-radius:2px;background:var(--c-border);color:var(--c-muted);letter-spacing:.06em;}
+.sec-badge.live{background:rgba(45,204,112,.12);color:var(--c-green);border:1px solid rgba(45,204,112,.25);animation:pulse 1.8s ease-in-out infinite;}
+
+/* PROJECT TABLE */
+.proj-table{width:100%;border-collapse:collapse;}
+.proj-table th{font-size:9px;letter-spacing:.12em;color:var(--c-muted);text-align:left;padding:7px 16px;border-bottom:1px solid var(--c-border);text-transform:uppercase;font-weight:var(--fw);background:var(--c-surface);}
+.proj-table td{padding:9px 16px;border-bottom:1px solid var(--c-tick);vertical-align:middle;}
+.proj-table tr:last-child td{border-bottom:none;}
+.proj-table tr:hover td{background:rgba(139,92,246,.04);}
+.proj-id{font-size:9px;color:var(--c-muted);letter-spacing:.08em;}
+.proj-name{font-size:11px;color:var(--c-text);font-weight:var(--fw-b);letter-spacing:.04em;}
+.proj-phase{font-size:9px;color:var(--c-muted);margin-top:2px;}
+.proj-phase .seg{color:var(--c-purple-bright);}
+.budget-bar-wrap{width:90px;}
+.budget-val{font-size:10px;margin-bottom:4px;}
+.budget-val .spent{color:var(--c-gold);}
+.budget-val .total{color:var(--c-muted);}
+.bar-track{height:3px;background:var(--c-border);border-radius:2px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:2px;}
+.bf-ok{background:var(--c-green);}
+.bf-warn{background:var(--c-yellow);}
+.bf-danger{background:var(--c-red);}
+.pct-val{font-size:13px;font-weight:var(--fw-b);}
+.pct-track{width:70px;height:3px;background:var(--c-border);border-radius:2px;margin-top:4px;overflow:hidden;}
+.pct-fill{height:100%;border-radius:2px;}
+.crew-val{font-size:14px;font-weight:var(--fw-b);color:var(--c-text);}
+.status-pill{font-size:9px;letter-spacing:.1em;padding:2px 7px;border-radius:2px;font-weight:var(--fw-b);text-transform:uppercase;}
+.sp-green{background:rgba(45,204,112,.10);color:var(--c-green);border:1px solid rgba(45,204,112,.25);}
+.sp-yellow{background:rgba(245,208,32,.10);color:var(--c-yellow);border:1px solid rgba(245,208,32,.25);}
+.sp-red{background:rgba(232,64,64,.10);color:var(--c-red);border:1px solid rgba(232,64,64,.25);}
+
+/* FIDIC */
+.fidic-wrap{padding:14px 16px;}
+.fidic-project-label{font-size:9px;color:var(--c-gold);letter-spacing:.12em;text-transform:uppercase;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--c-border);}
+.fidic-stages{display:flex;align-items:flex-start;gap:0;margin-bottom:16px;position:relative;}
+.fidic-stages::before{content:'';position:absolute;top:14px;left:14px;right:14px;height:1px;background:var(--c-border);z-index:0;}
+.fidic-stage{display:flex;flex-direction:column;align-items:center;flex:1;position:relative;z-index:1;}
+.fs-dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--c-border);background:var(--c-bg);margin-bottom:6px;flex-shrink:0;}
+.fs-dot.done{background:var(--c-green);border-color:var(--c-green);}
+.fs-dot.active{background:var(--c-gold);border-color:var(--c-gold);box-shadow:0 0 6px var(--c-gold);}
+.fs-dot.pending{background:var(--c-bg);border-color:var(--c-border);}
+.fs-label{font-size:8px;color:var(--c-muted);letter-spacing:.06em;text-align:center;line-height:1.3;text-transform:uppercase;max-width:60px;}
+.fs-label.done{color:var(--c-green);}
+.fs-label.active{color:var(--c-gold);}
+.fidic-subtext{font-size:9px;color:var(--c-muted);margin-top:8px;}
+.fidic-subtext span{color:var(--c-purple-bright);}
+.fidic-sep{border:none;border-top:1px solid var(--c-border);margin:12px 0;}
+
+/* GRN */
+.grn-wrap{padding:14px 16px;}
+.grn-table{width:100%;border-collapse:collapse;}
+.grn-table th{font-size:9px;letter-spacing:.12em;color:var(--c-muted);text-align:left;padding:6px 10px;border-bottom:1px solid var(--c-border);text-transform:uppercase;font-weight:var(--fw);background:var(--c-surface);}
+.grn-table td{padding:7px 10px;border-bottom:1px solid var(--c-tick);font-size:10px;vertical-align:middle;}
+.grn-table tr:last-child td{border-bottom:none;}
+.grn-table tr:hover td{background:rgba(139,92,246,.04);}
+.grn-ref{color:var(--c-gold);font-size:9px;font-weight:var(--fw-b);letter-spacing:.06em;}
+.grn-item{color:var(--c-text);}
+.grn-item small{display:block;font-size:9px;color:var(--c-muted);}
+.grn-flow{display:flex;align-items:center;gap:4px;flex-wrap:wrap;}
+.gf-step{font-size:8px;padding:2px 5px;border-radius:2px;letter-spacing:.04em;font-weight:var(--fw-b);}
+.gf-done{background:rgba(45,204,112,.12);color:var(--c-green);border:1px solid rgba(45,204,112,.2);}
+.gf-active{background:rgba(201,162,39,.15);color:var(--c-gold);border:1px solid rgba(201,162,39,.3);}
+.gf-pending{background:var(--c-border);color:var(--c-muted);border:1px solid var(--c-border);}
+.gf-arrow{color:var(--c-border-bright);font-size:8px;}
+
+/* SECTOR MAP */
+.sector-map{padding:16px;}
+.map-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+.map-node{border:1px solid var(--c-border);border-radius:var(--r);padding:8px 10px;cursor:default;transition:border-color .15s,background .15s;position:relative;}
+.map-node:hover{border-color:var(--c-border-bright);background:rgba(139,92,246,.04);}
+.map-node-id{font-size:9px;color:var(--c-muted);letter-spacing:.1em;}
+.map-node-name{font-size:10px;font-weight:var(--fw-b);margin-top:2px;}
+.map-node-loc{font-size:9px;color:var(--c-muted);margin-top:1px;}
+.map-node-dot{width:6px;height:6px;border-radius:50%;position:absolute;top:8px;right:8px;}
+.mnd-green{background:var(--c-green);box-shadow:0 0 4px var(--c-green);}
+.mnd-yellow{background:var(--c-yellow);box-shadow:0 0 4px var(--c-yellow);}
+.mnd-red{background:var(--c-red);box-shadow:0 0 4px var(--c-red);}
+.map-meta{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:9px;color:var(--c-muted);padding-top:10px;border-top:1px solid var(--c-border);}
+.map-meta span{color:var(--c-cyan);}
+
+/* CAPITAL BURN */
+.burn-panel{padding:16px;}
+.burn-headline{font-size:10px;color:var(--c-muted);letter-spacing:.08em;margin-bottom:12px;}
+.burn-big{font-size:28px;font-weight:var(--fw-b);color:var(--c-gold);letter-spacing:-.02em;line-height:1;}
+.burn-of{font-size:11px;color:var(--c-muted);margin-top:4px;margin-bottom:14px;}
+.burn-track{width:100%;height:6px;background:var(--c-border);border-radius:3px;position:relative;margin-bottom:8px;}
+.burn-fill{height:100%;background:linear-gradient(90deg,var(--c-purple-dim),var(--c-gold));border-radius:3px;position:relative;}
+.burn-fill::after{content:'';position:absolute;right:-1px;top:-3px;width:2px;height:12px;background:var(--c-gold);}
+.burn-labels{display:flex;justify-content:space-between;font-size:9px;color:var(--c-muted);margin-bottom:10px;}
+.burn-delta{font-size:10px;color:var(--c-text);}
+.burn-delta .pct{color:var(--c-yellow);}
+.burn-forecast{margin-top:10px;padding:6px 10px;background:rgba(45,204,112,.07);border:1px solid rgba(45,204,112,.2);border-radius:var(--r);font-size:9px;color:var(--c-green);letter-spacing:.06em;}
+
+/* SAFETY */
+.safety-panel{padding:16px;}
+.safety-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
+.safety-cell{border:1px solid var(--c-border);border-radius:var(--r);padding:10px 8px;text-align:center;}
+.sc-num{font-size:22px;font-weight:var(--fw-b);line-height:1.1;}
+.sc-0{color:var(--c-green);}
+.sc-nm{color:var(--c-yellow);}
+.sc-tb{color:var(--c-purple-bright);}
+.sc-label{font-size:9px;color:var(--c-muted);letter-spacing:.08em;margin-top:3px;text-transform:uppercase;}
+.compliance-label{font-size:9px;color:var(--c-muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px;}
+.compliance-bars{display:flex;flex-direction:column;gap:6px;}
+.comp-row{display:flex;align-items:center;gap:8px;font-size:9px;}
+.comp-name{color:var(--c-muted);width:60px;flex-shrink:0;}
+.comp-track{flex:1;height:4px;background:var(--c-border);border-radius:2px;overflow:hidden;}
+.comp-fill{height:100%;border-radius:2px;}
+.comp-pct{color:var(--c-text);width:28px;text-align:right;flex-shrink:0;}
+
+/* OPS WIRE */
+.ops-feed{padding:12px 0;}
+.ops-entry{display:grid;grid-template-columns:68px 68px 1fr;gap:0 8px;padding:6px 14px;border-bottom:1px solid var(--c-tick);font-size:10px;transition:background .1s;}
+.ops-entry:hover{background:rgba(139,92,246,.04);}
+.ops-entry:last-child{border-bottom:none;}
+.ops-time{color:var(--c-muted);font-size:9px;letter-spacing:.04em;}
+.ops-cat{font-size:9px;font-weight:var(--fw-b);letter-spacing:.08em;padding:1px 5px;border-radius:2px;display:inline-block;height:fit-content;}
+.oc-safety{background:rgba(232,64,64,.10);color:var(--c-red);border:1px solid rgba(232,64,64,.2);}
+.oc-ops{background:rgba(139,92,246,.12);color:var(--c-purple-bright);border:1px solid rgba(139,92,246,.25);}
+.oc-proc{background:rgba(245,208,32,.10);color:var(--c-yellow);border:1px solid rgba(245,208,32,.2);}
+.oc-grn{background:rgba(201,162,39,.12);color:var(--c-gold);border:1px solid rgba(201,162,39,.3);}
+.oc-warn{background:rgba(232,64,64,.20);color:var(--c-red);border:1px solid rgba(232,64,64,.35);}
+.oc-sys{background:rgba(90,80,112,.15);color:var(--c-muted);border:1px solid var(--c-border);}
+.oc-cmd{background:rgba(201,162,39,.12);color:var(--c-gold);border:1px solid rgba(201,162,39,.3);}
+.ops-msg{color:var(--c-text);}
+.blink{display:inline-block;width:7px;height:12px;background:var(--c-gold);vertical-align:text-bottom;animation:blink-anim 1.1s step-end infinite;margin-left:1px;}
+@keyframes blink-anim{0%,100%{opacity:1;}50%{opacity:0;}}
+
+/* COMMAND CONSOLE */
+.console-panel{padding:14px 16px;}
+.console-prompt{font-size:10px;color:var(--c-muted);margin-bottom:10px;}
+.console-prompt span{color:var(--c-green);}
+.console-cmd{color:var(--c-purple-bright);}
+.console-output{background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--r);padding:10px 12px;margin-bottom:12px;}
+.co-line{font-size:10px;color:var(--c-text);padding:1px 0;display:flex;gap:8px;}
+.co-arrow{color:var(--c-gold);}
+.co-ok{color:var(--c-green);}
+.co-em{color:var(--c-purple-bright);}
+.co-warn{color:var(--c-yellow);}
+.co-muted{color:var(--c-muted);}
+.console-input-row{display:flex;align-items:center;gap:8px;border:1px solid var(--c-border);border-radius:var(--r);padding:7px 10px;background:var(--c-surface);}
+.ci-prompt{color:var(--c-green);font-size:10px;white-space:nowrap;}
+.ci-input{flex:1;background:none;border:none;outline:none;color:var(--c-text);font-family:var(--font-mono);font-size:11px;caret-color:var(--c-gold);}
+.quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;}
+.qa-btn{background:none;border:1px solid var(--c-border);border-radius:var(--r);padding:6px 10px;color:var(--c-muted);font-family:var(--font-mono);font-size:9px;letter-spacing:.08em;cursor:pointer;text-align:left;text-transform:uppercase;transition:border-color .15s,color .15s,background .15s;}
+.qa-btn:hover{border-color:var(--c-gold-dim);color:var(--c-gold);background:rgba(201,162,39,.06);}
+.qa-btn::before{content:'▸ ';opacity:.5;}
+
+/* RIGHT SECTIONS */
+.right-sec{border-bottom:1px solid var(--c-border);}
+.right-sec:last-child{border-bottom:none;}
+
+/* LOADING / ERROR */
+.loading-row{padding:20px 16px;color:var(--c-muted);font-size:10px;letter-spacing:.08em;}
+.error-row{padding:16px;color:var(--c-red);font-size:10px;background:rgba(232,64,64,.05);border:1px solid rgba(232,64,64,.2);margin:12px 16px;border-radius:var(--r);}
+
+/* FOOTER */
+.footer{border-top:1px solid var(--c-border);padding:8px 18px;display:flex;align-items:center;justify-content:space-between;font-size:9px;color:var(--c-muted);letter-spacing:.08em;background:var(--c-surface);}
+
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:var(--c-bg);}
+::-webkit-scrollbar-thumb{background:var(--c-border);border-radius:2px;}
+
+@media(max-width:900px){
+  .main-grid{grid-template-columns:1fr;}
+  .col-left{border-right:none;}
+  .stat-bar{grid-template-columns:repeat(2,1fr);}
+  .hdr{grid-template-columns:1fr auto;}
+  .hdr-center{display:none;}
+}
+</style>
+</head>
+<body>
+<div class="frame">
+
+<header class="hdr">
+  <div class="hdr-logo" id="hdrLogo">
+    ┌ <strong>FRONTLINE</strong> <em>(PRIVATE) LIMITED</em> · <span style="color:var(--c-muted)">EST. 2014</span>
+  </div>
+  <div class="hdr-center">
+    <span>frontline//ops</span>
+    <span>project portfolio</span>
+    <span>terminal v2.0</span>
+    <span id="hdrLocations">harare · kwekwe</span>
+  </div>
+  <div class="hdr-right">
+    <span class="uplink-dot"></span>
+    <span class="data-badge db-static" id="dataBadge">LOADING DATA</span>
+    <span class="ts" id="clock">----.--.-- // --:--:-- UTC</span>
+    <span style="color:var(--c-muted);">operator <span class="tier" id="hdrOperator">--</span> · <span class="tier" id="hdrTitle">--</span></span>
+  </div>
+</header>
+
+<div class="ticker-wrap">
+  <div class="ticker-label">▌ FIELD WIRE</div>
+  <div class="ticker-track" id="tickerTrack">
+    <span class="ticker-item" style="color:var(--c-muted)">loading wire feed…</span>
+  </div>
+</div>
+
+<div class="stat-bar">
+  <div class="stat-cell">
+    <div class="stat-label">Active Projects</div>
+    <div class="stat-val" id="statProjects">--</div>
+    <div class="stat-sub" id="statProjectsSub"><span class="neu">↳ loading…</span></div>
+    <div class="stat-accent sa-gold"></div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-label">Site Crew</div>
+    <div class="stat-val" id="statCrew">--</div>
+    <div class="stat-sub" id="statCrewSub"><span class="neu">↳ loading…</span></div>
+    <div class="stat-accent sa-purple"></div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-label">Portfolio Value</div>
+    <div class="stat-val" id="statValue">--</div>
+    <div class="stat-sub" id="statValueSub"><span class="neu">↳ loading…</span></div>
+    <div class="stat-accent sa-gold"></div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-label">Programme Days Left</div>
+    <div class="stat-val" id="daysLeft">--</div>
+    <div class="stat-sub" id="statDaysSub"><span class="warn">↳ loading…</span></div>
+    <div class="stat-accent sa-cyan"></div>
+  </div>
+</div>
+
+<div class="main-grid">
+<div class="col-left">
+
+<div class="sec-hdr">
+  <span class="sec-id">SEC-01</span>
+  <span class="sec-title">::ACTIVE PROJECTS</span>
+  <span class="sec-badge" id="sec01Badge">loading…</span>
+</div>
+<table class="proj-table">
+  <thead>
+    <tr>
+      <th style="width:210px">Project / Phase</th>
+      <th style="width:110px">Budget (USD)</th>
+      <th style="width:90px">Progress</th>
+      <th style="width:56px">Crew</th>
+      <th>Status</th>
+    </tr>
+  </thead>
+  <tbody id="projectTableBody">
+    <tr><td colspan="5" class="loading-row">▸ fetching project data…</td></tr>
+  </tbody>
+</table>
+
+<div class="sec-hdr">
+  <span class="sec-id">SEC-03</span>
+  <span class="sec-title">::FIDIC CONSTRUCTION STAGES</span>
+  <span class="sec-badge" id="sec03Badge">loading…</span>
+</div>
+<div class="fidic-wrap" id="fidicWrap">
+  <div class="loading-row">▸ fetching stage data…</div>
+</div>
+
+<div class="sec-hdr">
+  <span class="sec-id">SEC-06</span>
+  <span class="sec-title">::GRN CYCLE</span>
+  <span class="sec-badge live">LIVE</span>
+</div>
+<div class="grn-wrap">
+  <table class="grn-table">
+    <thead>
+      <tr>
+        <th style="width:100px">GRN Ref</th>
+        <th>Material / Description</th>
+        <th style="width:230px">Cycle Status</th>
+      </tr>
+    </thead>
+    <tbody id="grnTableBody">
+      <tr><td colspan="3" class="loading-row">▸ fetching GRN data…</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="sec-hdr">
+  <span class="sec-id">SEC-07</span>
+  <span class="sec-title">::OPS WIRE</span>
+  <span class="sec-badge live">LIVE</span>
+</div>
+<div class="ops-feed" id="opsFeed">
+  <div class="loading-row">▸ fetching ops wire…</div>
+</div>
+
+</div>
+
+<div class="col-right">
+
+<div class="right-sec">
+  <div class="sec-hdr">
+    <span class="sec-id">SEC-02</span>
+    <span class="sec-title">::SITE MAP</span>
+    <span class="sec-badge">RUWA · ZWE</span>
+  </div>
+  <div class="sector-map">
+    <div class="map-grid" id="mapGrid">
+      <div class="loading-row">▸ loading…</div>
+    </div>
+    <div class="map-meta" id="mapMeta"></div>
+  </div>
+</div>
+
+<div class="right-sec">
+  <div class="sec-hdr">
+    <span class="sec-id">SEC-04</span>
+    <span class="sec-title">::CAPITAL BURN</span>
+    <span class="sec-badge">ALL CONTRACTS</span>
+  </div>
+  <div class="burn-panel" id="burnPanel">
+    <div class="loading-row">▸ calculating…</div>
+  </div>
+</div>
+
+<div class="right-sec">
+  <div class="sec-hdr">
+    <span class="sec-id">SEC-05</span>
+    <span class="sec-title">::SAFETY MATRIX</span>
+    <span class="sec-badge">ROLLING 30d</span>
+  </div>
+  <div class="safety-panel" id="safetyPanel">
+    <div class="loading-row">▸ loading…</div>
+  </div>
+</div>
+
+<div class="right-sec">
+  <div class="sec-hdr">
+    <span class="sec-id">SEC-08</span>
+    <span class="sec-title">::COMMAND CONSOLE</span>
+    <span class="sec-badge">fpl-shell v2</span>
+  </div>
+  <div class="console-panel">
+    <div class="console-prompt">// frontline shell · v2.0 · data-driven<br>
+      <span>ops@frontline</span>:~/ops$ <span class="console-cmd">status --all</span>
+    </div>
+    <div class="console-output" id="consoleOut">
+      <div class="co-line"><span class="co-arrow">▸</span><span class="co-muted">loading status…</span></div>
+    </div>
+    <div class="console-input-row">
+      <span class="ci-prompt">ops@frontline:~/ops$</span>
+      <input class="ci-input" type="text" placeholder="enter command…" id="cmdInput" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="quick-actions">
+      <button class="qa-btn">Dispatch Crew</button>
+      <button class="qa-btn">File Incident</button>
+      <button class="qa-btn">Raise GRN</button>
+      <button class="qa-btn">Export Report</button>
+    </div>
+  </div>
+</div>
+
+</div>
+</div>
+
+<footer class="footer">
+  <div style="display:flex;gap:20px;">
+    <span id="footerCompany">FRONTLINE (PRIVATE) LIMITED</span>
+    <span>·</span>
+    <span id="footerLocations">HARARE · KWEKWE · ZIMBABWE</span>
+    <span>·</span>
+    <span id="footerEmail">info@frontlinecontracting.net</span>
+  </div>
+  <div style="display:flex;gap:20px;">
+    <span>frontline//ops · v2.0</span>
+    <span>·</span>
+    <span id="footerClock">----.--.-- // --:--:-- UTC</span>
+    <span>·</span>
+    <span id="footerDataSrc" style="color:var(--c-muted)">data: static</span>
+  </div>
+</footer>
+
+</div>
+
+<script>
+/* =============================================
+   CONFIGURATION
+   Change DATA_URL to point at your API later (Stage 2).
+   For Stage 1: keep as './data.json'
+   For Stage 2: change to 'https://your-railway-app.railway.app/api/data'
+   ============================================= */
+const CONFIG = {
+  DATA_URL: './data.json',          // Stage 1: static file. Stage 2: change this one line.
+  REFRESH_INTERVAL_MS: 60000,       // Auto-refresh every 60s (useful for Stage 2)
+  DATA_SOURCE_LABEL: 'STATIC JSON', // Changes to 'LIVE API' in Stage 2
+};
+
+/* =============================================
+   UTILITY FUNCTIONS
+   ============================================= */
+function fmtUSD(val) {
+  if (val >= 1000000) return '$' + (val / 1000000).toFixed(1) + 'M';
+  if (val >= 1000) return '$' + (val / 1000).toFixed(1) + 'K';
+  return '$' + val;
+}
+
+function fmtClock() {
+  const d = new Date();
+  return d.getUTCFullYear() + '.' +
+    String(d.getUTCMonth() + 1).padStart(2, '0') + '.' +
+    String(d.getUTCDate()).padStart(2, '0') + ' // ' +
+    String(d.getUTCHours()).padStart(2, '0') + ':' +
+    String(d.getUTCMinutes()).padStart(2, '0') + ':' +
+    String(d.getUTCSeconds()).padStart(2, '0') + ' UTC';
+}
+
+function spentPct(spent, budget) {
+  return Math.min(100, Math.round((spent / budget) * 100));
+}
+
+function budgetClass(pct) {
+  if (pct >= 90) return 'bf-danger';
+  if (pct >= 70) return 'bf-warn';
+  return 'bf-ok';
+}
+
+function statusPillClass(status) {
+  const map = { 'on-track': 'sp-green', 'at-risk': 'sp-yellow', 'critical': 'sp-red' };
+  return map[status] || 'sp-green';
+}
+
+function statusLabel(status) {
+  const map = { 'on-track': '● ON-TRACK', 'at-risk': '● AT-RISK', 'critical': '● CRITICAL' };
+  return map[status] || status.toUpperCase();
+}
+
+function mapDotClass(status) {
+  const map = { 'on-track': 'mnd-green', 'at-risk': 'mnd-yellow', 'critical': 'mnd-red' };
+  return map[status] || 'mnd-green';
+}
+
+function mapNameColor(status) {
+  const map = { 'on-track': 'var(--c-green)', 'at-risk': 'var(--c-yellow)', 'critical': 'var(--c-red)' };
+  return map[status] || 'var(--c-green)';
+}
+
+function opsCatClass(cat) {
+  const map = { 'OPS': 'oc-ops', 'GRN': 'oc-grn', 'WARN': 'oc-warn', 'PROC': 'oc-proc', 'SYS': 'oc-sys', 'SAFETY': 'oc-safety' };
+  return map[cat] || 'oc-ops';
+}
+
+function progressColor(pct) {
+  if (pct >= 80) return 'var(--c-green)';
+  if (pct >= 40) return 'var(--c-cyan)';
+  return 'var(--c-yellow)';
+}
+
+/* =============================================
+   RENDER FUNCTIONS
+   ============================================= */
+function renderHeader(data) {
+  const c = data.company;
+  document.getElementById('hdrOperator').textContent = data.company.operator;
+  document.getElementById('hdrTitle').textContent = data.company.operator_title;
+  document.getElementById('hdrLocations').textContent = c.locations.join(' · ').toLowerCase();
+  document.getElementById('footerCompany').textContent = c.name.toUpperCase();
+  document.getElementById('footerLocations').textContent = [...c.locations, 'ZIMBABWE'].join(' · ');
+  document.getElementById('footerEmail').textContent = c.email;
+  document.getElementById('footerDataSrc').textContent = 'data: ' + CONFIG.DATA_SOURCE_LABEL.toLowerCase() + ' · updated ' + (data._meta.updated || 'unknown');
+  const badge = document.getElementById('dataBadge');
+  badge.textContent = CONFIG.DATA_SOURCE_LABEL;
+  badge.className = 'data-badge ' + (CONFIG.DATA_SOURCE_LABEL === 'LIVE API' ? 'db-live' : 'db-static');
+}
+
+function renderStats(data) {
+  const s = data.stats;
+  const projects = data.projects || [];
+  const activeNames = [...new Set(projects.map(p => p.client || ''))].filter(Boolean);
+
+  document.getElementById('statProjects').textContent = String(s.active_projects).padStart(2, '0');
+  document.getElementById('statProjectsSub').innerHTML = '<span class="neu">↳ ' + activeNames.slice(0, 3).join(' · ') + '</span>';
+
+  document.getElementById('statCrew').textContent = '~' + s.site_crew;
+  document.getElementById('statCrewSub').innerHTML = '<span class="neu">↳ across ' + String(s.active_projects).padStart(2, '0') + ' active sites</span>';
+
+  const val = s.portfolio_value_usd;
+  document.getElementById('statValue').innerHTML = fmtUSD(val) + '<span style="font-size:16px">+</span>';
+  document.getElementById('statValueSub').innerHTML = '<span class="neu">↳ ' + projects.length + ' contracts · net excl. VAT</span>';
+
+  document.getElementById('statDaysSub').innerHTML = '<span class="warn">↳ end date ' + s.programme_end_date + '</span>';
+}
+
+function renderProjects(projects) {
+  const tbody = document.getElementById('projectTableBody');
+  document.getElementById('sec01Badge').textContent = projects.length + ' contracts · ' + [...new Set(projects.map(p => p.client || ''))].length + ' clients';
+
+  tbody.innerHTML = projects.map(p => {
+    const sPct = spentPct(p.spent_usd, p.budget_usd);
+    const bClass = budgetClass(sPct);
+    const pColor = progressColor(p.progress_pct);
+    const pillClass = statusPillClass(p.status);
+    const dayText = p.contract_day ? 'Day ' + p.contract_day + ' of ' + p.contract_duration : 'T-' + p.days_remaining + 'd rem.';
+
+    return `<tr>
+      <td>
+        <div class="proj-id">${p.ref}</div>
+        <div class="proj-name">${p.name}</div>
+        <div class="proj-phase">↳ <span class="seg">${p.phase}</span> · ${dayText}</div>
+      </td>
+      <td>
+        <div class="budget-bar-wrap">
+          <div class="budget-val"><span class="spent">${fmtUSD(p.spent_usd)}</span><span class="total"> / ${fmtUSD(p.budget_usd)}</span></div>
+          <div class="bar-track"><div class="bar-fill ${bClass}" style="width:${sPct}%"></div></div>
+        </div>
+      </td>
+      <td>
+        <div class="pct-val" style="color:${pColor}">${p.progress_pct}%</div>
+        <div class="pct-track"><div class="pct-fill" style="width:${p.progress_pct}%;background:${pColor}"></div></div>
+      </td>
+      <td><div class="crew-val">${p.crew}</div></td>
+      <td><span class="status-pill ${pillClass}">${statusLabel(p.status)}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderFIDIC(projects) {
+  const ALL_STAGES = ['Mobilisation','Excavation','Foundation','Structural','MEP','Finishes','Handover'];
+
+  document.getElementById('sec03Badge').textContent = 'ALL CONTRACTS';
+
+  document.getElementById('fidicWrap').innerHTML = projects.map((p, i) => {
+    const done = p.fidic_stages_complete || [];
+    const current = p.fidic_stage_current || '';
+    const allStages = [...new Set([...ALL_STAGES, ...(p.fidic_stages_pending || [])].filter(Boolean))];
+
+    // Merge stages: use project's known stages with standard fallback
+    const stageList = done.concat([current]).concat(p.fidic_stages_pending || []);
+    // Remove duplicates while preserving order
+    const seen = new Set();
+    const stages = stageList.filter(s => { if (!s || seen.has(s)) return false; seen.add(s); return true; });
+
+    const dots = stages.map(s => {
+      const isDone = done.includes(s);
+      const isActive = s === current;
+      const cls = isDone ? 'done' : isActive ? 'active' : 'pending';
+      return `<div class="fidic-stage">
+        <div class="fs-dot ${cls}"></div>
+        <div class="fs-label ${cls}">${s}</div>
+      </div>`;
+    }).join('');
+
+    const subParts = [
+      p.pm ? 'PM: <span>' + p.pm + '</span>' : '',
+      p.engineer ? 'Eng: <span>' + p.engineer + '</span>' : '',
+      p.qs ? 'QS: <span>' + p.qs + '</span>' : '',
+      p.coo ? 'COO: <span>' + p.coo + '</span>' : '',
+      p.delay_note ? '<span style="color:var(--c-red)">' + p.delay_note + '</span>' : '',
+    ].filter(Boolean).join(' · ');
+
+    const sep = i < projects.length - 1 ? '<hr class="fidic-sep">' : '';
+
+    return `<div class="fidic-project-label">${p.ref} · ${p.name}</div>
+      <div class="fidic-stages">${dots}</div>
+      <div class="fidic-subtext">Current: <span>${current} · ${p.phase}</span>${subParts ? ' · ' + subParts : ''}</div>
+      ${sep}`;
+  }).join('');
+}
+
+function renderGRN(grns) {
+  const CYCLE_STEPS = ['PO ISSUED','GRN RAISED','QC PASS','STOCK UPDATED'];
+  const tbody = document.getElementById('grnTableBody');
+
+  tbody.innerHTML = grns.map(g => {
+    const steps = (g.cycle || CYCLE_STEPS).map((step, i) => {
+      const isDone = i < g.cycle_done;
+      const isActive = i === g.cycle_done;
+      const cls = isDone ? 'gf-done' : isActive ? 'gf-active' : 'gf-pending';
+      const arrow = i < (g.cycle || CYCLE_STEPS).length - 1 ? '<span class="gf-arrow">›</span>' : '';
+      return `<span class="gf-step ${cls}">${step}</span>${arrow}`;
+    }).join('');
+
+    const dateInfo = g.delivery_date ? 'Delivered ' + g.delivery_date :
+                     g.eta ? 'ETA ' + g.eta :
+                     g.po_date ? 'PO raised ' + g.po_date : '';
+
+    return `<tr>
+      <td><div class="grn-ref">${g.ref}</div><div style="font-size:9px;color:var(--c-muted)">${g.wp}</div></td>
+      <td><div class="grn-item">${g.description}<small>Supplier: ${g.supplier}${dateInfo ? ' · ' + dateInfo : ''}</small></div></td>
+      <td><div class="grn-flow">${steps}</div></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderOpsWire(entries) {
+  const feed = document.getElementById('opsFeed');
+  const liveEntry = `<div class="ops-entry">
+    <span class="ops-time" id="liveTs">--:--:--</span>
+    <span class="ops-cat oc-cmd">&gt;_</span>
+    <span class="ops-msg">awaiting input<span class="blink"></span></span>
+  </div>`;
+
+  feed.innerHTML = entries.map(e => `
+    <div class="ops-entry">
+      <span class="ops-time">${e.time}</span>
+      <span class="ops-cat ${opsCatClass(e.category)}">${e.category}</span>
+      <span class="ops-msg">${e.message}</span>
+    </div>`).join('') + liveEntry;
+}
+
+function renderSiteMap(projects) {
+  const grid = document.getElementById('mapGrid');
+  const clients = [...new Set(projects.map(p => p.client))];
+
+  grid.innerHTML = projects.map((p, i) => {
+    const span = i === projects.length - 1 && projects.length % 2 !== 0 ? ' style="grid-column:span 2"' : '';
+    return `<div class="map-node"${span}>
+      <div class="map-node-dot ${mapDotClass(p.status)}"></div>
+      <div class="map-node-id">${p.id}</div>
+      <div class="map-node-name" style="color:${mapNameColor(p.status)}">${p.name.length > 16 ? p.name.substring(0, 14) + '…' : p.name}</div>
+      <div class="map-node-loc">${p.site}</div>
+    </div>`;
+  }).join('');
+
+  const metaItems = clients.map(c => {
+    const site = projects.find(p => p.client === c)?.site || '';
+    return `<div>${c.toUpperCase().substring(0, 8)} <span>${site.split('·')[0].trim()}</span></div>`;
+  });
+  metaItems.push(`<div>SITES <span>${projects.length} active</span></div>`);
+  document.getElementById('mapMeta').innerHTML = metaItems.join('');
+}
+
+function renderCapitalBurn(projects) {
+  const panel = document.getElementById('burnPanel');
+  const totalSpent = projects.reduce((a, p) => a + (p.spent_usd || 0), 0);
+  const totalBudget = projects.reduce((a, p) => a + (p.budget_usd || 0), 0);
+  const burnPct = Math.round((totalSpent / totalBudget) * 100);
+
+  // Group by client
+  const byClient = {};
+  projects.forEach(p => {
+    if (!byClient[p.client]) byClient[p.client] = { spent: 0, budget: 0, ref: p.ref.split('·')[0].trim() };
+    byClient[p.client].spent += p.spent_usd || 0;
+    byClient[p.client].budget += p.budget_usd || 0;
+  });
+
+  const clientRows = Object.entries(byClient).map(([name, vals]) => {
+    const pct = Math.round((vals.spent / vals.budget) * 100);
+    return `<div class="burn-delta" style="margin-top:6px;margin-bottom:2px;font-size:9px;color:var(--c-muted)">${name.toUpperCase()}</div>
+    <div class="burn-delta">Spent: <span class="pct">${fmtUSD(vals.spent)} / ${fmtUSD(vals.budget)}</span> · ${pct}%</div>`;
+  }).join('');
+
+  panel.innerHTML = `
+    <div class="burn-headline">PORTFOLIO SPEND / COMMITTED</div>
+    <div class="burn-big">${fmtUSD(totalSpent)}</div>
+    <div class="burn-of">of ${fmtUSD(totalBudget)} combined · ${burnPct}% portfolio burn</div>
+    <div class="burn-track"><div class="burn-fill" style="width:${burnPct}%"></div></div>
+    <div class="burn-labels"><span>$0</span><span>${fmtUSD(Math.round(totalBudget / 2))}</span><span>${fmtUSD(totalBudget)}</span></div>
+    ${clientRows}
+    <div class="burn-forecast">▸ ALL CONTRACTS ON BUDGET TRAJECTORY</div>`;
+}
+
+function renderSafety(safety, projects) {
+  const panel = document.getElementById('safetyPanel');
+  const compProjects = projects.filter(p => p.sheq_compliance_pct !== null && p.sheq_compliance_pct !== undefined);
+
+  const compBars = compProjects.map(p => {
+    const pct = p.sheq_compliance_pct;
+    const color = pct >= 90 ? 'var(--c-green)' : pct >= 80 ? 'var(--c-yellow)' : 'var(--c-red)';
+    const shortRef = p.ref.split('·')[1]?.trim() || p.id;
+    return `<div class="comp-row">
+      <span class="comp-name">${shortRef}</span>
+      <div class="comp-track"><div class="comp-fill" style="width:${pct}%;background:${color}"></div></div>
+      <span class="comp-pct">${pct}%</span>
+    </div>`;
+  }).join('');
+
+  panel.innerHTML = `
+    <div class="safety-grid">
+      <div class="safety-cell"><div class="sc-num sc-0">${String(safety.incidents).padStart(2,'0')}</div><div class="sc-label">Incidents</div></div>
+      <div class="safety-cell"><div class="sc-num sc-nm">${String(safety.near_miss).padStart(2,'0')}</div><div class="sc-label">Near-Miss</div></div>
+      <div class="safety-cell"><div class="sc-num sc-tb">${safety.toolbox_talks}</div><div class="sc-label">Toolbox</div></div>
+    </div>
+    <div class="compliance-label">SHEQ Compliance — By Work Package</div>
+    <div class="compliance-bars">${compBars}</div>`;
+}
+
+function renderConsole(data) {
+  const projects = data.projects || [];
+  const atRisk = projects.filter(p => p.status === 'at-risk');
+  const openGRNs = (data.grns || []).filter(g => g.cycle_done < g.cycle.length);
+
+  const lines = [
+    `<div class="co-line"><span class="co-arrow">▸</span><span>${projects.length} contracts active</span> <span class="co-muted">·</span> <span class="${atRisk.length > 0 ? 'co-warn' : 'co-ok'}">${atRisk.length} at-risk</span></div>`,
+    ...projects.map(p => `<div class="co-line"><span class="co-arrow">▸</span><span>${p.name.substring(0,22)}</span> <span class="co-muted">·</span> <span class="co-em">${fmtUSD(p.budget_usd)} · ${p.progress_pct}% done</span></div>`),
+    `<div class="co-line"><span class="co-arrow">▸</span><span>open GRNs awaiting QC:</span> <span class="${openGRNs.length > 0 ? 'co-warn' : 'co-ok'}">${openGRNs.length} items</span></div>`,
+    `<div class="co-line"><span class="co-arrow">▸</span><span>data source:</span> <span class="co-em">${CONFIG.DATA_SOURCE_LABEL}</span></div>`,
+  ];
+  document.getElementById('consoleOut').innerHTML = lines.join('');
+}
+
+function renderTicker(items) {
+  const track = document.getElementById('tickerTrack');
+  const tagMap = { ok: 'tag-ok', warn: 'tag-warn', alert: 'tag-alert', info: 'tag-info' };
+  // Duplicate for seamless loop
+  const doubled = [...items, ...items];
+  track.innerHTML = doubled.map(item =>
+    `<span class="ticker-item"><span class="${tagMap[item.tag] || 'tag-info'}">◆</span> ${item.text}</span>`
+  ).join('');
+}
+
+/* =============================================
+   DATA LOADING
+   ============================================= */
+async function loadData() {
+  try {
+    const res = await fetch(CONFIG.DATA_URL + '?t=' + Date.now());
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+
+    renderHeader(data);
+    renderStats(data);
+    renderProjects(data.projects || []);
+    renderFIDIC(data.projects || []);
+    renderGRN(data.grns || []);
+    renderOpsWire(data.ops_wire || []);
+    renderSiteMap(data.projects || []);
+    renderCapitalBurn(data.projects || []);
+    renderSafety(data.safety || {}, data.projects || []);
+    renderConsole(data);
+    renderTicker(data.ticker || []);
+
+  } catch (err) {
+    console.error('Data load error:', err);
+    const badge = document.getElementById('dataBadge');
+    badge.textContent = 'DATA ERROR';
+    badge.className = 'data-badge db-error';
+    document.getElementById('projectTableBody').innerHTML =
+      `<tr><td colspan="5" class="error-row">▸ Error loading data.json — ${err.message}<br>Make sure data.json is in the same folder as this HTML file.</td></tr>`;
+  }
+}
+
+/* =============================================
+   CLOCK + LIVE TIMESTAMP
+   ============================================= */
+function tick() {
+  const s = fmtClock();
+  const c = document.getElementById('clock');
+  const f = document.getElementById('footerClock');
+  if (c) c.textContent = s;
+  if (f) f.textContent = s;
+
+  const liveTs = document.getElementById('liveTs');
+  if (liveTs) {
+    const d = new Date();
+    liveTs.textContent = String(d.getUTCHours()).padStart(2, '0') + ':' +
+      String(d.getUTCMinutes()).padStart(2, '0') + ':' +
+      String(d.getUTCSeconds()).padStart(2, '0');
+  }
+
+  const endDate = document.querySelector('[data-end-date]');
+  const daysEl = document.getElementById('daysLeft');
+  if (daysEl) {
+    // Will be set from data, but keep clock ticking
+  }
+}
+
+/* =============================================
+   DAYS LEFT (updated after data loads)
+   ============================================= */
+function updateDaysLeft(endDateStr) {
+  const el = document.getElementById('daysLeft');
+  if (!el || !endDateStr) return;
+  const end = new Date(endDateStr + 'T00:00:00Z');
+  const diff = Math.max(0, Math.ceil((end - new Date()) / (1000 * 60 * 60 * 24)));
+  el.textContent = diff;
+}
+
+// Patch into renderStats — call after data load
+const _origRenderStats = renderStats;
+window.renderStats = function(data) {
+  _origRenderStats(data);
+  updateDaysLeft(data.stats.programme_end_date);
+};
+
+/* =============================================
+   CONSOLE INPUT
+   ============================================= */
+const inp = document.getElementById('cmdInput');
+if (inp) {
+  inp.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') inp.value = '';
+  });
+}
+document.querySelectorAll('.qa-btn').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    if (inp) {
+      inp.value = btn.textContent.replace('▸ ', '').toLowerCase().replace(/ /g, '-');
+      inp.focus();
+    }
+  });
+});
+
+/* =============================================
+   INIT
+   ============================================= */
+loadData();
+tick();
+setInterval(tick, 1000);
+setInterval(loadData, CONFIG.REFRESH_INTERVAL_MS); // Auto-refresh — harmless for static, useful for Stage 2
+</script>
+</body>
+</html>
